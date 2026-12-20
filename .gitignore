@@ -1,0 +1,4 @@
+trips_*/
+zones_*.csv
+spark-warehouse/
+.ipynb_checkpoints/
