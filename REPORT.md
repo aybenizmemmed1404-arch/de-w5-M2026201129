@@ -1,6 +1,6 @@
 # Həftə 5 hesabatı
 
-Ad, soyad: Aybəniz Məmmədova | Tələbə ID: 2026201129 | Qrup: M556a1
+Ad, soyad: Aybəniz Məmmədova | Tələbə ID: 2026201129 | Qrup: M656a1
 
 ## Mühit
 - Platforma: Google Colab, local[*] rejimi
