@@ -90,3 +90,28 @@ bütün sütunları yaddaşa yığır. Driver yaddaşı standart 1 GB-dır
 (`spark.driver.memory` təyin edilməyib), bu da cache üçün kiçikdir;
 yavaşlığın əsas səbəbi çox güman ki, budur. Cache yalnız eyni DataFrame çox
 dəfə və bahalı hesablamadan sonra istifadə olunanda sərfəlidir.
+## 6. Data lake
+Nəticə `partitionBy("day")` ilə Parquet kimi yazıldı (28.55 san).
+- Qovluq sayı: **84** (3 ay × 28 gün; generator hər ayın yalnız ilk 28 gününü yaradır)
+- Fayl sayı: **84** (hər gün qovluğunda 1 fayl)
+
+**Partition pruning:** bir günü filtrləyən sorğunun (`day = 2026-02-10`)
+planında `PartitionFilters: [isnotnull(day), (day = 2026-02-10)]` görünür,
+yəni yalnız 1 qovluq oxunur, qalan 83 oxunmur. `ReadSchema` yalnız
+`pickup_zone` sütununu göstərir. Sorğu müddəti: 0.95 san.
+
+**Spark, yoxsa DuckDB?** Eyni aqreqasiya (zona üzrə say və gəlir, təmizləmə
+şərtləri ilə) hər ikisində icra edildi:
+
+| Alət | Müddət |
+|---|---|
+| DuckDB | 0.62 san |
+| Spark | 4.16 san |
+
+Nəticələr uyğundur (zona 26: 2 786 373 gediş). **Bu data üçün Spark lazım
+deyildi, DuckDB kifayət edərdi.** Data (~5 milyon sətir, 3 Parquet faylı)
+bir maşının yaddaşına sığır və DuckDB onu tək proses kimi, JVM və shuffle
+xərci olmadan emal edir. Spark üstünlüyü data bir maşına sığmayanda,
+klasterdə paylanmış emal lazım olanda və ya mövcud Spark ekosistemi ilə
+inteqrasiya tələb olunanda verir. Qeyd: DuckDB əvvəl işlədiyi üçün fayllar
+OS cache-ində idi, bu Spark-a az da olsa üstünlük verdi.
