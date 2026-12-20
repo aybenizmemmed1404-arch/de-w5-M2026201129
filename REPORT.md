@@ -1,0 +1,69 @@
+# Həftə 5 hesabatı
+
+Ad, soyad: Aybəniz Məmmədova | Tələbə ID: 2026201129 | Qrup: M556a1
+
+## Mühit
+- Platforma: Google Colab, local[*] rejimi
+- Nüvə sayı: 2
+- RAM: 12 GB (12Gi total, 10Gi available)
+- SparkSession adı: w5_2026201129
+
+## 1. Hazırlıq
+- Sətir sayı: 5 132 534
+- Partition sayı: 3 (hər Parquet faylı bir partition)
+- Sxem: trip_id long, pickup_ts timestamp_ntz, pickup_zone long,
+  distance_km double, fare double, payment string
+- zones: zone_id integer, district string
+
+## 2. Təmizləmə
+| Problem | Say | Qayda |
+|---|---|---|
+| Mənfi fare | 10 289 | Silindi: məbləğ mənfi ola bilməz |
+| Sıfır/mənfi məsafə | 10 | Silindi: gediş 0 km ola bilməz |
+| Null sətir | 0 | Əməliyyat lazım deyil |
+| Təkrar trip_id | 0 | Əməliyyat lazım deyil |
+| payment yazılışı (`CARD `, `card`) | 1 283 749 + 1 282 676 | `trim` + `lower`, nəticədə `card` |
+
+Təmizdən sonra: 5 122 235 sətir (10 299 silindi). Python UDF istifadə olunmayıb.
+
+## 3. Join və aqreqasiya
+Zonalar `broadcast(zones)` ilə əlavə edildi, rayon × gün üzrə gediş sayı,
+gəlir və orta məsafə hesablandı. Eyni sorğu Spark SQL ilə də yazıldı,
+nəticələr eynidir (`subtract` ilə yoxlanıldı: True).
+
+| Variant | Join tipi | Müddət |
+|---|---|---|
+| Broadcast | BroadcastHashJoin | 5.03 san |
+| Broadcast-sız | SortMergeJoin | 24.54 san |
+
+**İzah:** zonalar cədvəli kiçikdir (129 sətir), ona görə hər nüvəyə kopyalanır
+və böyük trips cədvəli shuffle edilmir. SortMergeJoin-də hər iki tərəf
+`Exchange` və `Sort` mərhələlərindən keçir. Broadcast-sız ölçmədə AQE də
+söndürülmüşdü, ona görə fərqin bir hissəsi AQE-dən ola bilər.
+
+## 4. Skew
+**Hot zona:** 26 — 2 786 373 sətir, təmizlənmiş datanın **54.4%**-i.
+Digər zonaların hər birində təxminən 18 500 sətir var.
+
+**Partition paylanması** (`repartition(8, "pickup_zone")` + `spark_partition_id()`):
+| Partition | Sətir |
+|---|---|
+| 0 | 3 041 984 (59.4%) |
+| qalan 7 | 219 367 – 365 653 (orta ~297 000) |
+
+Bir task digərlərindən təxminən 10 dəfə çox iş görür. Spark UI-a telefondan
+çıxış olmadığı üçün task yükünün paylanması bu rəqəmlərlə göstərilib.
+
+**Salting** (SALT=8, iki mərhələli aqreqasiya):
+| Variant | Müddət |
+|---|---|
+| Adi groupBy | 1.14 san |
+| Salting | 1.74 san |
+
+Nəticələr eynidir (`subtract` hər iki istiqamətdə: True).
+
+**İzah:** `count()` kimi aqreqasiyalarda Spark shuffle-dan əvvəl hər partition-da
+qismən toplayır, ona görə hot zona shuffle-a az sətir kimi gedir və adi groupBy
+artıq tez işləyir. Salting əlavə mərhələ əlavə etdiyi üçün bu data və bu
+əməliyyat üçün faydasız oldu. Skew əsasən qismən toplamanın mümkün olmadığı
+əməliyyatlarda (məsələn, broadcast-sız join) ziyan verir.
