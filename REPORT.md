@@ -67,3 +67,26 @@ qismən toplayır, ona görə hot zona shuffle-a az sətir kimi gedir və adi gr
 artıq tez işləyir. Salting əlavə mərhələ əlavə etdiyi üçün bu data və bu
 əməliyyat üçün faydasız oldu. Skew əsasən qismən toplamanın mümkün olmadığı
 əməliyyatlarda (məsələn, broadcast-sız join) ziyan verir.
+## 5. Performans parametrləri
+Ölçmələr 2 nüvəli Colab maşınında aparıldı (AQE söndürülü, istilik run-ı
+ölçülmədən sonra).
+
+| Parametr | Müddət |
+|---|---|
+| shuffle.partitions = 200 | 2.59 san |
+| shuffle.partitions = 8 | 1.2 san |
+
+| Variant (2 aqreqasiya, eyni DataFrame) | Müddət |
+|---|---|
+| Cache-siz | 6.53 san |
+| Cache doldurma | 17.92 san |
+| Cache ilə | 11.53 san |
+
+**İzah:** 2 nüvədə 200 partition 200 kiçik task deməkdir, planlaşdırma xərci
+işdən çoxdur, 8 partition 2.2 dəfə sürətlidir. Cache bu datada faydasız oldu:
+doldurma 17.92 san çəkdi, cache ilə cəmi (29.45 san) cache-sizdən (6.53 san)
+yavaşdır. Səbəb: Parquet yalnız lazım olan sütunları sürətlə oxuyur, cache isə
+bütün sütunları yaddaşa yığır. Driver yaddaşı standart 1 GB-dır
+(`spark.driver.memory` təyin edilməyib), bu da cache üçün kiçikdir;
+yavaşlığın əsas səbəbi çox güman ki, budur. Cache yalnız eyni DataFrame çox
+dəfə və bahalı hesablamadan sonra istifadə olunanda sərfəlidir.
