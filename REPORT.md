@@ -115,3 +115,10 @@ xərci olmadan emal edir. Spark üstünlüyü data bir maşına sığmayanda,
 klasterdə paylanmış emal lazım olanda və ya mövcud Spark ekosistemi ilə
 inteqrasiya tələb olunanda verir. Qeyd: DuckDB əvvəl işlədiyi üçün fayllar
 OS cache-ində idi, bu Spark-a az da olsa üstünlük verdi.
+## Əlavə alətlər
+- `F.spark_partition_id()`: partition-lara paylanmanı rəqəmlə göstərdi,
+  bir partition-da sətirlərin 59.4%-nin olduğunu gördüm.
+- `setJobDescription()`: hər addıma ad verdim ki, Spark-ın job siyahısında
+  hansı job-un nə olduğu bilinsin.
+- DuckDB ilə müqayisə: "böyük data"-nın bir maşın üçün nə qədər böyük
+  olduğunu göstərdi, 5 milyon sətir DuckDB üçün 0.62 san idi.
